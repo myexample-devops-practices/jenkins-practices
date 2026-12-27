@@ -1,0 +1,6 @@
+﻿<parameters>
+  <parameter name="IIS Web Application Name" defaultValue="Default Web Site/CICD_deploy" tags="IisApp">
+    <parameterEntry kind="ProviderPath" scope="IisApp" match="^D:\\Build\\Jenkins\\workspace\\CICD\\cicd\\obj\\Release\\Package\\PackageTmp$" />
+    <parameterEntry kind="ProviderPath" scope="setAcl" match="^D:\\Build\\Jenkins\\workspace\\CICD\\cicd\\obj\\Release\\Package\\PackageTmp$" />
+  </parameter>
+</parameters>
