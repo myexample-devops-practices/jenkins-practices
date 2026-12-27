@@ -4,27 +4,36 @@ $ErrorActionPreference = "Stop"
 $workDir = "C:\Windows\Temp\jenkins-setup"
 New-Item -ItemType Directory -Path $workDir -Force | Out-Null
 
-# 1. Install Eclipse Temurin OpenJDK 17
-$jdkMsi = Join-Path $workDir "temurin-jdk17.msi"
-$jdkUrl = "https://api.adoptium.net/v3/installer/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse"
-Write-Output "Downloading OpenJDK 17..."
+# 1. Install Eclipse Temurin OpenJDK 21
+$jdkMsi = Join-Path $workDir "temurin-jdk21.msi"
+$jdkUrl = "https://api.adoptium.net/v3/installer/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse"
+Write-Output "Downloading OpenJDK 21..."
 Invoke-WebRequest -Uri $jdkUrl -OutFile $jdkMsi -UseBasicParsing
 
-Write-Output "Installing OpenJDK 17..."
+Write-Output "Installing OpenJDK 21..."
 $jdkProc = Start-Process msiexec.exe -ArgumentList "/i `"$jdkMsi`" ADDLOCAL=FeatureMain,FeatureEnvironment,FeatureJarFileRunWith,FeatureJavaHome /qn /norestart" -Wait -PassThru
 if ($jdkProc.ExitCode -ne 0) {
-    throw "OpenJDK 17 installation failed with exit code $($jdkProc.ExitCode)"
+    throw "OpenJDK 21 installation failed with exit code $($jdkProc.ExitCode)"
 }
+
+# Refresh environment variables so Jenkins MSI sees JAVA_HOME and java.exe
+$env:JAVA_HOME = [System.Environment]::GetEnvironmentVariable("JAVA_HOME", "Machine")
+$env:PATH      = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
+java -version
 
 # 2. Install Jenkins LTS
 $jenkinsMsi = Join-Path $workDir "jenkins.msi"
+$jenkinsLog = Join-Path $workDir "jenkins-install.log"
 $jenkinsUrl = "https://get.jenkins.io/windows-stable/latest/jenkins.msi"
 Write-Output "Downloading Jenkins LTS..."
 Invoke-WebRequest -Uri $jenkinsUrl -OutFile $jenkinsMsi -UseBasicParsing
 
 Write-Output "Installing Jenkins LTS..."
-$jenkinsProc = Start-Process msiexec.exe -ArgumentList "/i `"$jenkinsMsi`" /qn /norestart" -Wait -PassThru
+$jenkinsProc = Start-Process msiexec.exe -ArgumentList "/i `"$jenkinsMsi`" /qn /norestart /l*v `"$jenkinsLog`"" -Wait -PassThru
 if ($jenkinsProc.ExitCode -ne 0) {
+    if (Test-Path $jenkinsLog) {
+        Get-Content $jenkinsLog | Select-String -Pattern "Error|Return value 3|Exception" -Context 1,1 | Select-Object -Last 20 | ForEach-Object { $_.ToString() }
+    }
     throw "Jenkins installation failed with exit code $($jenkinsProc.ExitCode)"
 }
 
